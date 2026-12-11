@@ -105,3 +105,35 @@ def test_bulut_atla(klasor):
     s = tara(str(klasor), bulut_atla=True)
     assert "teklif.txt" not in {os.path.basename(d.yol) for d in s.dosyalar}
     assert s.atlanan_bulut == ["OneDrive - Firma"]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFO yalnızca Linux/macOS'ta")
+def test_takilan_dosya_zaman_asimiyla_atlanir(klasor):
+    # Yazanı olmayan bir FIFO açılınca sonsuza kadar bekler: kopan ağ bağlantısının benzeri.
+    os.mkfifo(klasor / "Muhasebe" / "takilan.txt")
+    s = tara(str(klasor), isci=2, zaman_asimi=3)
+    t = _bul(s, "takilan.txt")
+    assert t.durum == "hata" and "okunamadı" in t.aciklama
+    assert _bul(s, "musteriler.xlsx").sayilar["TCKN"] == 12   # tarama devam etti
+
+
+def test_erisilemeyen_kok(klasor):
+    s = tara([str(klasor / "Muhasebe"), str(klasor / "yok_boyle_paylasim")])
+    assert s.erisilemeyen == [str(klasor / "yok_boyle_paylasim")]
+    assert s.tur_toplamlari()["TCKN"] >= 12
+
+
+def test_ana_klasorler(klasor):
+    s = tara(str(klasor))
+    ana = {k: n for k, n, _t, _tr in s.ana_klasorler()}
+    assert ana["Insan Kaynaklari"] == 2      # alt klasör "Eski" dahil
+    assert ana["Muhasebe"] == 2
+    cok = tara([str(klasor / "Muhasebe"), str(klasor / "Insan Kaynaklari")])
+    assert {k for k, *_ in cok.ana_klasorler()} == {str(klasor / "Muhasebe"), str(klasor / "Insan Kaynaklari" / "Eski"),
+                                                     str(klasor / "Insan Kaynaklari")}
+
+
+def test_ag_yolu():
+    from izci.tarayici import ag_yolu_mu
+    assert ag_yolu_mu("\\\\sunucu\\muhasebe")
+    assert not ag_yolu_mu(str(os.getcwd()))

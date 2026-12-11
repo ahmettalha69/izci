@@ -20,7 +20,7 @@ from tkinter import filedialog, messagebox, ttk
 from . import __version__
 from .cli import rapor_adi, varsayilan_isci
 from .rapor import csv_yaz, html_yaz, ozet
-from .tarayici import TUR_ADLARI, tara, tum_bilgisayar
+from .tarayici import TUR_ADLARI, ag_suruculeri, tara, tum_bilgisayar
 
 # ------------------------------------------------------------------ görünüm (sade, belge gibi)
 ZEMIN = "#f7f6f3"
@@ -98,18 +98,34 @@ class Panel(ttk.Frame):
         ttk.Label(b, text="İnternete bağlanmaz", style="Soluk.TLabel").pack(side="right", pady=(8, 0))
         tk.Frame(self, bg=CIZGI, height=1).pack(fill="x", pady=(10, 14))
 
+        # Alt bilgi
+        a = ttk.Frame(self)
+        a.pack(fill="x", side="bottom", pady=(10, 0))
+        ttk.Label(a, text="Ön testtir, hukuki tavsiye değildir. Yalnızca kendi bilgisayarınızı ve "
+                          "yetkili olduğunuz klasörleri tarayın.", style="Soluk.TLabel").pack(side="left")
+        ttk.Label(a, text=f"v{__version__}", style="Soluk.TLabel").pack(side="right")
+
         # Nereyi
         ttk.Label(self, text="Nereyi tarayalım?", style="Bolum.TLabel").pack(anchor="w")
         self.kapsam = tk.StringVar(value="klasor")
         s1 = ttk.Frame(self)
         s1.pack(fill="x", pady=(6, 2))
-        ttk.Radiobutton(s1, text="Bir klasör", variable=self.kapsam, value="klasor",
-                        command=self._kapsam_degisti).pack(side="left")
-        self.klasor = tk.StringVar(value=_belgeler_klasoru())
-        self.klasor_kutusu = ttk.Entry(s1, textvariable=self.klasor)
-        self.klasor_kutusu.pack(side="left", fill="x", expand=True, padx=(12, 6))
-        self.klasor_dugmesi = ttk.Button(s1, text="Seç…", command=self._klasor_sec)
-        self.klasor_dugmesi.pack(side="left")
+        ttk.Radiobutton(s1, text="Klasörler", variable=self.kapsam, value="klasor",
+                        command=self._kapsam_degisti).pack(side="left", anchor="n")
+        self.liste = tk.Listbox(s1, height=3, relief="flat", bg=KART, fg=METIN, font=(YAZI, 10),
+                                highlightthickness=1, highlightbackground=CIZGI, highlightcolor=METIN,
+                                selectbackground="#e9e6e0", selectforeground=METIN, activestyle="none")
+        self.liste.pack(side="left", fill="x", expand=True, padx=(12, 6))
+        self.liste.insert("end", _belgeler_klasoru())
+        dugmeler = ttk.Frame(s1)
+        dugmeler.pack(side="left", anchor="n")
+        self.klasor_dugmeleri = [
+            ttk.Button(dugmeler, text="Klasör ekle…", command=self._klasor_sec),
+            ttk.Button(dugmeler, text="Ağ klasörü ekle…", command=self._ag_klasoru),
+            ttk.Button(dugmeler, text="Kaldır", command=self._kaldir),
+        ]
+        for d in self.klasor_dugmeleri:
+            d.pack(fill="x", pady=(0, 3))
         s2 = ttk.Frame(self)
         s2.pack(fill="x", pady=(2, 0))
         ttk.Radiobutton(s2, text="Tüm bilgisayar", variable=self.kapsam, value="tum",
@@ -176,23 +192,32 @@ class Panel(ttk.Frame):
                                     command=lambda: self.son_rapor and _ac(os.path.dirname(self.son_rapor)))
         self.klasor_ac.pack(side="left", padx=(8, 0))
 
-        # Alt bilgi
-        a = ttk.Frame(self)
-        a.pack(fill="x", side="bottom", pady=(10, 0))
-        ttk.Label(a, text="Ön testtir, hukuki tavsiye değildir. Yalnızca kendi bilgisayarınızı ve "
-                          "yetkili olduğunuz klasörleri tarayın.", style="Soluk.TLabel").pack(side="left")
-        ttk.Label(a, text=f"v{__version__}", style="Soluk.TLabel").pack(side="right")
-
     # ------------------------------------------------------------ seçimler
     def _kapsam_degisti(self) -> None:
         durum = "normal" if self.kapsam.get() == "klasor" else "disabled"
-        self.klasor_kutusu.configure(state=durum)
-        self.klasor_dugmesi.configure(state=durum)
+        self.liste.configure(state=durum)
+        for d in self.klasor_dugmeleri:
+            d.configure(state=durum)
+
+    def _klasorler(self) -> list[str]:
+        return list(self.liste.get(0, "end"))
+
+    def _ekle(self, yol: str) -> None:
+        yol = os.path.normpath(yol)
+        if yol not in self._klasorler():
+            self.liste.insert("end", yol)
 
     def _klasor_sec(self) -> None:
-        k = filedialog.askdirectory(initialdir=self.klasor.get() or None, title="Taranacak klasör")
+        k = filedialog.askdirectory(title="Taranacak klasör")
         if k:
-            self.klasor.set(os.path.normpath(k))
+            self._ekle(k)
+
+    def _kaldir(self) -> None:
+        for i in reversed(self.liste.curselection()):
+            self.liste.delete(i)
+
+    def _ag_klasoru(self) -> None:
+        AgPenceresi(self.kok, self._ekle)
 
     def _rapor_klasoru_sec(self) -> None:
         k = filedialog.askdirectory(initialdir=self.rapor_klasoru.get() or None, title="Raporun kaydedileceği klasör")
@@ -213,11 +238,10 @@ class Panel(ttk.Frame):
                     parent=self.kok):
                 return
         else:
-            k = self.klasor.get().strip().strip('"')
-            if not os.path.isdir(k):
-                messagebox.showerror("Klasör bulunamadı", f"Böyle bir klasör yok:\n{k}", parent=self.kok)
+            kokler = self._klasorler()
+            if not kokler:
+                messagebox.showerror("Klasör seçilmedi", "Taranacak en az bir klasör ekleyin.", parent=self.kok)
                 return
-            kokler = [k]
         hedef = self.rapor_klasoru.get().strip().strip('"') or _belgeler_klasoru()
         if not os.path.isdir(hedef):
             messagebox.showerror("Rapor klasörü bulunamadı", f"Böyle bir klasör yok:\n{hedef}", parent=self.kok)
@@ -302,6 +326,8 @@ class Panel(ttk.Frame):
             satirlar.append(f"{_sayi(o['bulut_bulgulu'])} tanesi OneDrive gibi bulutla eşitlenen klasörlerde.")
         if o["anahtar"]:
             satirlar.append(f"{o['anahtar']} maskeli anahtar dosyası bulundu (gerçek değer içerir).")
+        if o["erisilemeyen"]:
+            satirlar.append(f"{_sayi(o['erisilemeyen'])} klasöre erişilemedi; raporda listelendi.")
         if o["okunamayan"]:
             satirlar.append(f"{_sayi(o['okunamayan'])} dosya okunamadı ya da atlandı; raporda listelendi.")
         self.sonuc_yazi.configure(text="\n".join(satirlar), style="Ozet.TLabel")
@@ -313,11 +339,69 @@ class Panel(ttk.Frame):
         _ac(rapor)
 
 
+class AgPenceresi(tk.Toplevel):
+    """Ağ paylaşımı ekleme: \\\\sunucu\\paylaşım yazılır ya da bağlı bir ağ sürücüsü seçilir."""
+
+    def __init__(self, ust: tk.Misc, ekle):
+        super().__init__(ust, bg=ZEMIN, padx=20, pady=16)
+        self.title("Ağ klasörü ekle")
+        self.transient(ust)
+        self.resizable(False, False)
+        self.ekle = ekle
+        ttk.Label(self, text="Paylaşım yolu", style="Bolum.TLabel").pack(anchor="w")
+        ttk.Label(self, text="Örnek: \\\\sunucu\\muhasebe  ya da  \\\\192.168.1.10\\ortak",
+                  style="Soluk.TLabel").pack(anchor="w")
+        self.yol = tk.StringVar()
+        kutu = ttk.Entry(self, textvariable=self.yol, width=52)
+        kutu.pack(fill="x", pady=(6, 12))
+        kutu.focus_set()
+        suruculer = ag_suruculeri()
+        if suruculer:
+            ttk.Label(self, text="ya da bağlı bir ağ sürücüsü seçin", style="Soluk.TLabel").pack(anchor="w")
+            satir = ttk.Frame(self)
+            satir.pack(anchor="w", pady=(4, 12))
+            for s in suruculer:
+                ttk.Button(satir, text=s, width=5, command=lambda s=s: self.yol.set(s)).pack(side="left", padx=(0, 4))
+        self.durum = ttk.Label(self, text="", style="Soluk.TLabel")
+        self.durum.pack(anchor="w")
+        d = ttk.Frame(self)
+        d.pack(fill="x", pady=(10, 0))
+        self.tamam = ttk.Button(d, text="Ekle", style="Ana.TButton", command=self._kontrol)
+        self.tamam.pack(side="right")
+        ttk.Button(d, text="Vazgeç", command=self.destroy).pack(side="right", padx=(0, 8))
+        self.bind("<Return>", lambda _e: self._kontrol())
+        self.bind("<Escape>", lambda _e: self.destroy())
+
+    def _kontrol(self) -> None:
+        yol = self.yol.get().strip().strip('"').replace("/", "\\") if os.name == "nt" else self.yol.get().strip()
+        if not yol:
+            return
+        self.tamam.configure(state="disabled")
+        self.durum.configure(text="Bağlantı kontrol ediliyor…", foreground=SOLUK)
+        sonuc: list = []
+        # Erişilemeyen bir sunucuda Windows uzun süre bekleyebilir; panel donmasın diye ayrı iş parçacığında.
+        threading.Thread(target=lambda: sonuc.append(os.path.isdir(yol)), daemon=True).start()
+        self._bekle(yol, sonuc, 0)
+
+    def _bekle(self, yol: str, sonuc: list, gecen: int) -> None:
+        if not sonuc and gecen < 15000:
+            self.after(200, self._bekle, yol, sonuc, gecen + 200)
+            return
+        if sonuc and sonuc[0]:
+            self.ekle(yol)
+            self.destroy()
+            return
+        self.tamam.configure(state="normal")
+        self.durum.configure(
+            text="Bu paylaşıma ulaşılamadı. Yolu, ağ bağlantısını ve erişim izninizi kontrol edin."
+            if sonuc else "Sunucu 15 saniyede yanıt vermedi.", foreground=KIRMIZI)
+
+
 def main() -> None:
     kok = tk.Tk()
     kok.title("izci — KVKK ön testi")
-    kok.geometry("820x650")
-    kok.minsize(720, 620)
+    kok.geometry("820x750")
+    kok.minsize(720, 720)
     kok.configure(bg=ZEMIN)
     simge = os.path.join(os.path.dirname(__file__), "simge.png")
     if os.path.exists(simge):

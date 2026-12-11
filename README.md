@@ -53,6 +53,16 @@ izci, kişisel verinin nerede yoğunlaştığını hızlıca görmenizi sağlar.
 
 Ölçüm (uydurma verili 1.000 belge: Excel, Word, PDF, CSV, metin; 3 çekirdek): **~5 saniye**, yani saniyede ~200 belge. Gerçek bir bilgisayarda disk hızına ve belge boyutuna göre birkaç bin belge genellikle birkaç dakikada biter.
 
+## Ağ klasörleri (sunucu, NAS)
+
+Paneldeki **Ağ klasörü ekle…** ile `\\sunucu\muhasebe` gibi bir paylaşım yazılır ya da bağlı bir ağ sürücüsü (`Z:`) seçilir; birden çok yerel ve ağ klasörü birlikte taranabilir. Ağda okuma yavaş olabileceği için:
+
+- Bir dosya 5 dakikada okunamazsa (yavaş ağ ya da kopan bağlantı) atlanır, tarama devam eder; raporda "okunamadı" olarak yazılır.
+- Erişilemeyen klasörler (izin yok, sunucu kapalı, bağlantı koptu) taramayı durdurmaz; raporda ayrıca listelenir.
+- Büyük paylaşımlarda rapor önce **ana klasörler** özetini (ilk düzey alt klasörler, altındakiler dahil), sonra tüm klasörleri gösterir.
+
+Komut satırında: `izci "\\sunucu\muhasebe" Z:\ --zaman-asimi 120`. "Tüm bilgisayar" taraması ağ sürücülerini içermez.
+
 ## OneDrive ve bulut klasörleri
 
 izci hiçbir bulut hizmetine bağlanmaz. OneDrive, Dropbox ya da Google Drive klasörlerindeki dosyaların bir kopyası bilgisayarda da durur; izci yalnızca bu yerel kopyayı okur. Windows'ta "Belgeler" ve "Masaüstü" çoğu zaman OneDrive'a bağlı olduğu için bu klasörler de taranır. Raporda bu belgeler *bulut* diye işaretlenir, çünkü aynı verinin bir kopyası bulut hizmetinin sunucularında da durur. Yalnızca bulutta olup bilgisayara inmemiş dosyalar okunmaz.
@@ -63,6 +73,7 @@ izci hiçbir bulut hizmetine bağlanmaz. OneDrive, Dropbox ya da Google Drive kl
 pip install izci
 izci Belgeler                                # bir klasör
 izci "D:\Ortak" "C:\Users\ali\Desktop"       # birden çok klasör
+izci "\\sunucu\muhasebe" Z:\                # ağ paylaşımları
 izci --tum-bilgisayar                        # tüm yerel diskler
 izci Belgeler --cikti rapor.html --eski-gun 365 --ornek-yok
 izci-panel                                   # masaüstü paneli
@@ -93,7 +104,7 @@ Desteklenen biçimler: `.docx .xlsx .xlsm .pptx .pdf .csv .tsv .txt .md .log`
 - Taranmış (fotoğraf) PDF'ler okunmaz (OCR yok); raporda "metin yok" olarak listelenir.
 - Eski `.doc`, `.xls`, `.ppt`, e-posta ve arşiv dosyalarının içi okunmaz; raporda listelenir.
 - İsim ve adres tespiti %100 değildir; sayılar tahmindir.
-- Ağ sürücüleri "Tüm bilgisayar"a dahil değildir; istenirse klasör olarak ayrıca seçilebilir.
+- Ağ sürücüleri "Tüm bilgisayar"a dahil değildir; "Ağ klasörü ekle" ile ayrıca seçilir.
 
 ## Benzer araçlar
 

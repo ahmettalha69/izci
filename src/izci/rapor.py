@@ -66,6 +66,7 @@ def ozet(s: TaramaSonucu) -> dict:
         "anahtar": len(s.anahtar_dosyalari),
         "bulut_bulgulu": sum(d.bulut for d in bulgulu),
         "atlanan_bulut": len(s.atlanan_bulut),
+        "erisilemeyen": len(s.erisilemeyen),
         "sure": s.bitis - s.baslangic,
         "turler": s.tur_toplamlari(),
     }
@@ -191,10 +192,18 @@ def html_yaz(s: TaramaSonucu, yol: str, ornek: bool = True) -> str:
         a(_tablo(bas, satirlar))
         a(_fazlasi(len(sirali)))
 
-    # Klasörler
+    # Ana klasörler (büyük paylaşımlarda önce genel tablo)
     klasorler = s.klasorler()
+    ana = s.ana_klasorler()
+    if ana and len(ana) < len(klasorler):
+        a("<h2>Ana klasörler</h2>")
+        a('<p class="soluk kucuk">Taranan yerin ilk düzey alt klasörleri; altındaki tüm klasörler dahil.</p>')
+        a(_tablo([("Klasör", False), ("Veri içeren belge", True), ("Kayıt", True), ("Türler", False)],
+                 [[(_e(k), "yol"), (_sayi(n), "s"), (_sayi(t), "s"), (_e(_turler(tr)), "")]
+                  for k, n, t, tr in ana[:LISTE_SINIRI]]))
+        a(_fazlasi(len(ana)))
     if klasorler:
-        a("<h2>Klasörler</h2>")
+        a("<h2>Klasörler</h2>" if not (ana and len(ana) < len(klasorler)) else "<h2>Tüm klasörler</h2>")
         a(_tablo([("Klasör", False), ("Veri içeren belge", True), ("Kayıt", True), ("Türler", False)],
                  [[(_e(k), "yol"), (_sayi(n), "s"), (_sayi(t), "s"), (_e(_turler(tr)), "")]
                   for k, n, t, tr in klasorler[:LISTE_SINIRI]]))
@@ -235,6 +244,13 @@ def html_yaz(s: TaramaSonucu, yol: str, ornek: bool = True) -> str:
 
     # Okunamayanlar
     okunamayan = [d for d in s.dosyalar if d.durum != "tarandi"]
+    if s.erisilemeyen:
+        a("<h2>Erişilemeyen klasörler</h2>")
+        a('<p class="soluk kucuk">Erişim izni yok, ağ bağlantısı koptu ya da paylaşım kapalı. '
+          "Bu klasörlerin içi taranmadı.</p>")
+        a("<ul>" + "".join(f"<li><code>{_e(y)}</code></li>" for y in s.erisilemeyen[:LISTE_SINIRI]) + "</ul>")
+        a(_fazlasi(len(s.erisilemeyen)))
+
     if okunamayan or s.taranamayan:
         a("<h2>Okunamayan ya da atlanan belgeler</h2>")
         a('<p class="soluk kucuk">Bu dosyalarda da kişisel veri olabilir; elle kontrol edin.</p>')

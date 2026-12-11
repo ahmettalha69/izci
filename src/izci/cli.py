@@ -3,6 +3,7 @@
     izci Belgeler                         # bir klasörü tara
     izci "D:\\Ortak" "C:\\Users\\ali\\Desktop"
     izci --tum-bilgisayar                 # tüm yerel diskler (sistem klasörleri hariç)
+    izci "\\\\sunucu\\muhasebe" Z:\\           # ağ paylaşımları
     izci Belgeler --cikti rapor.html --eski-gun 365 --ornek-yok
 
 Rapor (HTML) ve dosya listesi (CSV) çalışılan klasöre yazılır.
@@ -21,7 +22,7 @@ from .tarayici import TUR_ADLARI, tara, tum_bilgisayar
 
 
 def varsayilan_isci() -> int:
-    return max(1, min(4, (os.cpu_count() or 2) - 1))
+    return max(2, min(4, (os.cpu_count() or 2) - 1))
 
 
 def rapor_adi(klasor: str = ".") -> str:
@@ -41,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cikti", help="HTML raporun yolu (CSV aynı adla yanına yazılır)")
     p.add_argument("--eski-gun", type=int, default=730, help="kaç gündür değişmeyen dosya 'eski' sayılsın (730)")
     p.add_argument("--boyut-siniri", type=int, default=100, help="bundan büyük dosyaları atla, MB (100)")
+    p.add_argument("--zaman-asimi", type=int, default=300,
+                   help="bir dosya bu kadar saniyede okunamazsa atla (yavaş ağ için), sn (300)")
     p.add_argument("--isci", type=int, default=varsayilan_isci(), help="aynı anda okunacak dosya sayısı")
     p.add_argument("--bulut-atla", action="store_true",
                    help="OneDrive, Dropbox, Google Drive gibi bulutla eşitlenen klasörlere girme")
@@ -65,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         sonuc = tara(kokler, eski_gun=a.eski_gun, boyut_siniri_mb=a.boyut_siniri, ornek=not a.ornek_yok,
-                     isci=a.isci, bulut_atla=a.bulut_atla, ilerleme=ilerleme)
+                     isci=a.isci, bulut_atla=a.bulut_atla, zaman_asimi=a.zaman_asimi, ilerleme=ilerleme)
     except KeyboardInterrupt:
         print("\nDurduruldu.", file=sys.stderr)
         return 1
@@ -82,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
           f"({RISK_ADI['yuksek']}: {o['yuksek']}, {RISK_ADI['orta']}: {o['orta']}, {RISK_ADI['dusuk']}: {o['dusuk']}).")
     for t, n in o["turler"].items():
         print(f"  {TUR_ADLARI[t]:<22}{n:>8}")
+    if o["erisilemeyen"]:
+        print(f"{o['erisilemeyen']} klasöre erişilemedi (raporda listelendi).")
     if o["okunamayan"]:
         print(f"{o['okunamayan']} dosya okunamadı ya da atlandı (raporda listelendi).")
     print(f"Rapor: {os.path.abspath(cikti)}\nListe: {os.path.abspath(csv_yolu)}")

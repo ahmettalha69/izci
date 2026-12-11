@@ -50,6 +50,7 @@ class DosyaSonucu:
     ornekler: dict[str, list[str]] = field(default_factory=dict)
     sure: float = 0.0
     bulut: bool = False          # OneDrive/Dropbox gibi bulutla eşitlenen bir klasörde mi
+    kok: str = ""                # hangi taranan kökün altında
 
     @property
     def toplam(self) -> int:
@@ -79,6 +80,7 @@ class TaramaSonucu:
     gorulen_dosya: int = 0
     atlanan_klasor: int = 0
     atlanan_bulut: list[str] = field(default_factory=list)  # bulut_atla ile girilmeyen klasörler
+    erisilemeyen: list[str] = field(default_factory=list)   # açılamayan klasörler (izin yok, ağ koptu)
     iptal: bool = False
 
     @property
@@ -100,6 +102,22 @@ class TaramaSonucu:
         k: dict[str, list] = {}
         for d in self.bulgulu:
             satir = k.setdefault(d.klasor, [0, 0, {}])
+            satir[0] += 1
+            satir[1] += d.toplam
+            for t, v in d.sayilar.items():
+                satir[2][t] = satir[2].get(t, 0) + v
+        return sorted(((a, *v) for a, v in k.items()), key=lambda s: -s[2])
+
+
+    def ana_klasorler(self) -> list[tuple[str, int, int, dict[str, int]]]:
+        """Büyük paylaşımlar için özet: her taranan kökün ilk düzey alt klasörleri."""
+        k: dict[str, list] = {}
+        for d in self.bulgulu:
+            goreli = os.path.relpath(os.path.join(d.kok, d.yol), d.kok) if os.path.isabs(d.yol) else d.yol
+            parca = goreli.replace("\\", "/").split("/")
+            ilk = parca[0] if len(parca) > 1 else "(kök)"
+            ad = ilk if not os.path.isabs(d.yol) else os.path.join(d.kok, ilk) if ilk != "(kök)" else d.kok
+            satir = k.setdefault(ad, [0, 0, {}])
             satir[0] += 1
             satir[1] += d.toplam
             for t, v in d.sayilar.items():
@@ -233,6 +251,29 @@ def _oku(tam: str, ornek: bool):
         return {}, {}, _hata_metni(e), time.perf_counter() - bas
 
 
+def ag_yolu_mu(yol: str) -> bool:
+    r"""Ağ paylaşımı mı? (\\sunucu\paylasim ya da Windows'ta bağlı ağ sürücüsü Z:)
+
+    >>> ag_yolu_mu(r"\\sunucu\muhasebe"), ag_yolu_mu("//nas/ortak"), ag_yolu_mu("/tmp")
+    (True, True, False)
+    """
+    if yol.startswith(("\\\\", "//")):
+        return True
+    if os.name == "nt" and len(yol) >= 2 and yol[1] == ":":
+        import ctypes  # yalnızca sürücü türünü sormak için
+        return ctypes.windll.kernel32.GetDriveTypeW(yol[:2] + "\\") == 4  # DRIVE_REMOTE
+    return False
+
+
+def ag_suruculeri() -> list[str]:
+    """Windows'ta bağlı ağ sürücüleri (ör. ``Z:\\``). Diğer sistemlerde boş liste."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    return [f"{h}:\\" for h in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+            if ctypes.windll.kernel32.GetDriveTypeW(f"{h}:\\") == 4]
+
+
 def tara(
     kok: str | list[str],
     eski_gun: int = 730,
@@ -240,27 +281,33 @@ def tara(
     ornek: bool = True,
     isci: int = 1,
     bulut_atla: bool = False,
+    zaman_asimi: float = 300,
     ilerleme=None,
     durdur=None,
 ) -> TaramaSonucu:
     """Klasör(ler)i ve alt klasörlerini tarar. Hiçbir dosya değiştirilmez.
 
-    kok: tek klasör ya da klasör listesi (ör. :func:`tum_bilgisayar`).
+    kok: tek klasör ya da klasör listesi (ör. :func:`tum_bilgisayar`, ``\\\\sunucu\\paylasim``).
     isci: aynı anda okunacak dosya sayısı (işlemci çekirdeği). 1 ise tek işlem.
     bulut_atla: OneDrive, Dropbox, Google Drive gibi bulutla eşitlenen klasörlere hiç girilmez.
+    zaman_asimi: bir dosya bu kadar saniyede okunamazsa (yavaş ya da kopan ağ) atlanır.
+        Yalnızca isci >= 2 iken uygulanır.
     ilerleme(okunan, bulunan, yol) her belge bittiğinde çağrılır.
     durdur() True dönerse tarama o anda biter; o ana kadarki sonuç döner (``iptal=True``).
     """
-    kokler = [os.path.abspath(k) for k in ([kok] if isinstance(kok, str) else kok)]
-    for k in kokler:
-        if not os.path.isdir(k):
-            raise NotADirectoryError(f"Klasör bulunamadı: {k}")
-    sonuc = TaramaSonucu(kok=kokler[0] if len(kokler) == 1 else ", ".join(kokler),
+    istenen = [os.path.abspath(k) for k in ([kok] if isinstance(kok, str) else kok)]
+    kokler, erisilemeyen = [], []
+    for k in istenen:
+        (kokler if os.path.isdir(k) else erisilemeyen).append(k)
+    if not kokler:
+        raise NotADirectoryError(f"Klasör bulunamadı ya da erişilemiyor: {', '.join(istenen)}")
+    sonuc = TaramaSonucu(kok=istenen[0] if len(istenen) == 1 else ", ".join(istenen),
                          baslangic=time.time(), eski_gun=eski_gun)
+    sonuc.erisilemeyen += erisilemeyen
     bildir = ilerleme or (lambda okunan, bulunan, yol: None)
     durmali = durdur or (lambda: False)
 
-    is_listesi = _belgeleri_bul(kokler, sonuc, boyut_siniri_mb, bulut_atla)
+    is_listesi = _belgeleri_bul(kokler, sonuc, boyut_siniri_mb, bulut_atla, tek=len(istenen) == 1)
     okunan = 0
 
     def bitti(d: DosyaSonucu, tam: str, cikti) -> None:
@@ -278,33 +325,7 @@ def tara(
                 break
             bitti(d, tam, _oku(tam, ornek))
     else:
-        from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
-        bekleyen: dict = {}
-        with ProcessPoolExecutor(max_workers=isci) as havuz:
-            try:
-                for d, tam in is_listesi:
-                    if durmali():
-                        sonuc.iptal = True
-                        break
-                    bekleyen[havuz.submit(_oku, tam, ornek)] = (d, tam)
-                    # Kuyruk kısa tutulur: durdurunca hemen biter, bellek şişmez
-                    while len(bekleyen) >= isci * 2:
-                        biten, _ = wait(bekleyen, return_when=FIRST_COMPLETED)
-                        for f in biten:
-                            bitti(*bekleyen.pop(f), f.result())
-                        if durmali():
-                            sonuc.iptal = True
-                            break
-                    if sonuc.iptal:
-                        break
-                if sonuc.iptal:
-                    for f in bekleyen:
-                        f.cancel()
-                for f in list(bekleyen):
-                    if not f.cancelled():
-                        bitti(*bekleyen[f], f.result())
-            finally:
-                havuz.shutdown(wait=True, cancel_futures=True)
+        _paralel(is_listesi, isci, ornek, zaman_asimi, bitti, durmali, sonuc)
 
     if sonuc.iptal:
         sonuc.dosyalar = [d for d in sonuc.dosyalar if d.durum != "bekliyor"]
@@ -312,13 +333,82 @@ def tara(
     return sonuc
 
 
-def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int, bulut_atla: bool = False):
+def _paralel(is_listesi, isci, ornek, zaman_asimi, bitti, durmali, sonuc) -> None:
+    """Dosyaları ayrı işlemlerde okur. Takılan (ör. ağı kopan) dosyalar zaman
+    aşımıyla bırakılır, tarama devam eder; takılan işlemler sonunda kapatılır."""
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+
+    havuz = ProcessPoolExecutor(max_workers=isci)
+    bekleyen: dict = {}   # future -> (DosyaSonucu, yol, başlangıç)
+    takilan = 0
+
+    def topla(sure: float | None) -> None:
+        nonlocal takilan
+        if not bekleyen:
+            return
+        biten, _ = wait(list(bekleyen), timeout=sure, return_when=FIRST_COMPLETED)
+        for f in biten:
+            d, tam, _b = bekleyen.pop(f)
+            try:
+                bitti(d, tam, f.result())
+            except Exception as e:  # işlem çöktüyse
+                bitti(d, tam, ({}, {}, f"okunamadı ({type(e).__name__})", 0.0))
+        simdi = time.monotonic()
+        for f, (d, tam, b) in list(bekleyen.items()):
+            if simdi - b > zaman_asimi and not f.done():
+                bekleyen.pop(f)
+                f.cancel()
+                takilan += 1
+                bitti(d, tam, ({}, {}, f"{int(zaman_asimi)} sn içinde okunamadı (yavaş ağ ya da kopan bağlantı)",
+                               simdi - b))
+
+    try:
+        for d, tam in is_listesi:
+            if durmali():
+                sonuc.iptal = True
+                break
+            # Takılan işlem sayısı kadar yer ayrılır; kuyruk kısa tutulur (durdurma hızlı olsun)
+            while len(bekleyen) >= isci * 2 + takilan and not sonuc.iptal:
+                if takilan >= isci * 2:
+                    # Tüm işlemler takıldı: bağlantı kopmuş olabilir, kalan dosyalar denenmez
+                    d.durum, d.aciklama = "hata", "okunmadı: önceki dosyalar ağda takıldı"
+                    break
+                topla(2.0)
+                if durmali():
+                    sonuc.iptal = True
+            if sonuc.iptal:
+                break
+            if d.durum == "hata":
+                continue
+            bekleyen[havuz.submit(_oku, tam, ornek)] = (d, tam, time.monotonic())
+        if sonuc.iptal:
+            for f in list(bekleyen):
+                if f.cancel():
+                    bekleyen.pop(f)
+        while bekleyen:
+            topla(2.0)
+    finally:
+        if takilan:
+            # Takılı kalan işlemler beklenmez; kapatılır ki program kapanabilsin.
+            for p in list(getattr(havuz, "_processes", {}).values()):
+                try:
+                    p.terminate()
+                except Exception:
+                    pass
+            havuz.shutdown(wait=False, cancel_futures=True)
+        else:
+            havuz.shutdown(wait=True, cancel_futures=True)
+
+
+def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int, bulut_atla: bool = False,
+                   tek: bool = True):
     """Okunacak belgeleri (DosyaSonucu, tam yol) olarak verir; geri kalanını sonuca yazar."""
     sinir = boyut_siniri_mb * 1024 * 1024
-    tek = len(kokler) == 1
+    tek = tek and len(kokler) == 1
 
-    def hata(_e):
-        sonuc.atlanan_klasor += 1
+    def hata(e: OSError):
+        # Erişim izni olmayan ya da bağlantısı kopan klasör: not edilir, tarama sürer
+        sonuc.erisilemeyen.append(getattr(e, "filename", None) or str(e))
 
     for kok in kokler:
         kok_bulut = any(bulut_klasoru_mu(p) for p in os.path.normpath(kok).split(os.sep) if p)
@@ -344,6 +434,7 @@ def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int,
 
             for ad in sorted(dosyalar):
                 tam = os.path.join(klasor, ad)
+                ust = kok
                 goreli = os.path.relpath(tam, kok) if tek else tam
                 sonuc.gorulen_dosya += 1
                 kucuk = ad.lower()
@@ -364,7 +455,8 @@ def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int,
                 if uzanti in TARANAMAYAN:
                     sonuc.taranamayan.append((goreli, TARANAMAYAN[uzanti]))
                     continue
-                d = DosyaSonucu(goreli, st.st_size, st.st_mtime, durum="bekliyor", bulut=bu_bulut)
+                d = DosyaSonucu(goreli, st.st_size, st.st_mtime, durum="bekliyor", bulut=bu_bulut,
+                                 kok=ust)
                 sonuc.dosyalar.append(d)
                 if getattr(st, "st_file_attributes", 0) & _BULUT:
                     d.durum, d.aciklama = "atlandi", "bulutta, bilgisayara inmemiş"
