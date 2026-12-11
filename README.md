@@ -48,9 +48,14 @@ izci, kişisel verinin nerede yoğunlaştığını hızlıca görmenizi sağlar.
 - Dosyalar birkaç işlemci çekirdeğiyle aynı anda okunur.
 - 100 MB'tan büyük dosyalar okunmaz, raporda listelenir.
 - OneDrive gibi bulutta olup bilgisayara inmemiş dosyalara dokunulmaz; yoksa tarama hepsini indirirdi.
+- İsterseniz OneDrive, Dropbox, Google Drive klasörleri tamamen atlanır (`--bulut-atla`).
 - İstediğiniz an **Durdur**a basabilirsiniz; o ana kadarki rapor yine yazılır.
 
 Ölçüm (uydurma verili 1.000 belge: Excel, Word, PDF, CSV, metin; 3 çekirdek): **~5 saniye**, yani saniyede ~200 belge. Gerçek bir bilgisayarda disk hızına ve belge boyutuna göre birkaç bin belge genellikle birkaç dakikada biter.
+
+## OneDrive ve bulut klasörleri
+
+izci hiçbir bulut hizmetine bağlanmaz. OneDrive, Dropbox ya da Google Drive klasörlerindeki dosyaların bir kopyası bilgisayarda da durur; izci yalnızca bu yerel kopyayı okur. Windows'ta "Belgeler" ve "Masaüstü" çoğu zaman OneDrive'a bağlı olduğu için bu klasörler de taranır. Raporda bu belgeler *bulut* diye işaretlenir, çünkü aynı verinin bir kopyası bulut hizmetinin sunucularında da durur. Yalnızca bulutta olup bilgisayara inmemiş dosyalar okunmaz.
 
 ## Geliştiriciler için
 

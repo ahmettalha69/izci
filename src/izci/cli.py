@@ -42,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--eski-gun", type=int, default=730, help="kaç gündür değişmeyen dosya 'eski' sayılsın (730)")
     p.add_argument("--boyut-siniri", type=int, default=100, help="bundan büyük dosyaları atla, MB (100)")
     p.add_argument("--isci", type=int, default=varsayilan_isci(), help="aynı anda okunacak dosya sayısı")
+    p.add_argument("--bulut-atla", action="store_true",
+                   help="OneDrive, Dropbox, Google Drive gibi bulutla eşitlenen klasörlere girme")
     p.add_argument("--ornek-yok", action="store_true", help="rapora maskeli örnek bile yazma")
     p.add_argument("--version", action="version", version=f"izci {__version__}")
     a = p.parse_args(argv)
@@ -63,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         sonuc = tara(kokler, eski_gun=a.eski_gun, boyut_siniri_mb=a.boyut_siniri, ornek=not a.ornek_yok,
-                     isci=a.isci, ilerleme=ilerleme)
+                     isci=a.isci, bulut_atla=a.bulut_atla, ilerleme=ilerleme)
     except KeyboardInterrupt:
         print("\nDurduruldu.", file=sys.stderr)
         return 1

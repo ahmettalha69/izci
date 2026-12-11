@@ -60,6 +60,10 @@ def klasor(tmp_path):
     uc_yil = time.time() - 3 * 365 * 86400
     os.utime(eski, (uc_yil, uc_yil))
 
+    # Bulutla eşitlenen klasör
+    (k / "OneDrive - Firma").mkdir()
+    (k / "OneDrive - Firma" / "teklif.txt").write_bytes(f"Yetkili TC {TC[4]}".encode())
+
     # Atlanması gerekenler
     (k / ".gizli" / "gizli.txt").write_bytes(f"TC {TC[1]}".encode())
     (k / "node_modules" / "paket.txt").write_bytes(f"TC {TC[2]}".encode())

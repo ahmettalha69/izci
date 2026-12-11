@@ -64,6 +64,8 @@ def ozet(s: TaramaSonucu) -> dict:
         "eski_bulgulu": sum(s.eski_mi(d) for d in bulgulu),
         "okunamayan": sum(d.durum != "tarandi" for d in s.dosyalar) + len(s.taranamayan),
         "anahtar": len(s.anahtar_dosyalari),
+        "bulut_bulgulu": sum(d.bulut for d in bulgulu),
+        "atlanan_bulut": len(s.atlanan_bulut),
         "sure": s.bitis - s.baslangic,
         "turler": s.tur_toplamlari(),
     }
@@ -78,13 +80,13 @@ def csv_yaz(s: TaramaSonucu, yol: str) -> str:
     with open(yol, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(["Dosya", "Durum", "Açıklama", "Öncelik", "Toplam kayıt",
-                    *[TUR_ADLARI[t] for t in turler], "Boyut (KB)", "Son değişiklik", "Yaş (gün)"])
+                    *[TUR_ADLARI[t] for t in turler], "Boyut (KB)", "Son değişiklik", "Yaş (gün)", "Bulut klasörü"])
         for d in sorted(s.dosyalar, key=lambda d: (_RISK_SIRA[d.risk], -d.toplam, d.yol)):
             w.writerow([d.yol, {"tarandi": "tarandı", "atlandi": "atlandı", "hata": "okunamadı"}.get(d.durum, d.durum),
                         d.aciklama, RISK_ADI[d.risk], d.toplam, *[d.sayilar.get(t, 0) for t in turler],
-                        round(d.boyut / 1024), _tarih(d.degisme), d.yas_gun(simdi)])
+                        round(d.boyut / 1024), _tarih(d.degisme), d.yas_gun(simdi), "evet" if d.bulut else ""])
         for y, bicim in s.taranamayan:
-            w.writerow([y, "taranamadı", f"{bicim} desteklenmiyor", "", "", *[""] * len(turler), "", "", ""])
+            w.writerow([y, "taranamadı", f"{bicim} desteklenmiyor", "", "", *[""] * len(turler), "", "", "", ""])
     return yol
 
 
@@ -178,7 +180,7 @@ def html_yaz(s: TaramaSonucu, yol: str, ornek: bool = True) -> str:
             bas.append(("Maskeli örnek", False))
         satirlar = []
         for d in sirali[:LISTE_SINIRI]:
-            satir = [(_e(d.yol), "yol"), (RISK_ADI[d.risk], d.risk), (_sayi(d.toplam), "s"),
+            satir = [(_e(d.yol) + (' <span class="soluk kucuk">· bulut</span>' if d.bulut else ""), "yol"), (RISK_ADI[d.risk], d.risk), (_sayi(d.toplam), "s"),
                      (_e(_turler(d.sayilar)), ""),
                      (_e(_tarih(d.degisme)) + (f' <span class="soluk">({_e(_yas(d.yas_gun(simdi)))})</span>'
                                                if s.eski_mi(d) else ""), "")]
@@ -208,6 +210,21 @@ def html_yaz(s: TaramaSonucu, yol: str, ornek: bool = True) -> str:
                  [[(_e(d.yol), "yol"), (f"{_e(_tarih(d.degisme))} ({_e(_yas(d.yas_gun(simdi)))})", ""),
                    (_sayi(d.toplam), "s"), (_e(_turler(d.sayilar)), "")] for d in eski[:LISTE_SINIRI]]))
         a(_fazlasi(len(eski)))
+
+    # Bulut klasörleri
+    if o["bulut_bulgulu"] or s.atlanan_bulut:
+        a("<h2>Bulutla eşitlenen klasörler</h2>")
+        if o["bulut_bulgulu"]:
+            a(f"<p>Kişisel veri içeren {_sayi(o['bulut_bulgulu'])} belge OneDrive, Dropbox, Google Drive gibi "
+              "bulutla eşitlenen bir klasörde (listede <i>bulut</i> diye işaretli). izci bu belgeleri "
+              "bilgisayardaki kopyalarından okudu, buluta bağlanmadı; ancak aynı belgelerin bir kopyası da "
+              "bulut hizmetinin sunucularında duruyor. Bulut hizmetinin sunucuları yurt dışındaysa bu, "
+              "kişisel verinin yurt dışına aktarımı açısından ayrıca değerlendirilmelidir.</p>")
+            a('<p class="soluk kucuk">Bulutta olup bilgisayara inmemiş dosyalar okunmadı; '
+              "okunsaydı bulut hizmeti onları indirirdi. Bunlar aşağıda \"atlanan\" olarak listelenir.</p>")
+        if s.atlanan_bulut:
+            a(f"<p>İsteğiniz üzerine şu bulut klasörlerine hiç girilmedi:</p><ul>"
+              + "".join(f"<li><code>{_e(y)}</code></li>" for y in s.atlanan_bulut[:LISTE_SINIRI]) + "</ul>")
 
     # maskeli anahtar dosyaları
     if s.anahtar_dosyalari:

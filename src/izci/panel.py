@@ -129,6 +129,14 @@ class Panel(ttk.Frame):
         ttk.Checkbutton(s3, text="Rapora maskeli örnek ekle (10*******46 gibi)",
                         variable=self.ornek).pack(side="right")
 
+        s35 = ttk.Frame(self)
+        s35.pack(fill="x", pady=(8, 0))
+        self.bulut_atla = tk.BooleanVar(value=False)
+        ttk.Checkbutton(s35, text="OneDrive, Dropbox, Google Drive klasörlerini atla",
+                        variable=self.bulut_atla).pack(side="left")
+        ttk.Label(s35, text="   (atlanmazsa diskteki kopyaları okunur)",
+                  style="Soluk.TLabel").pack(side="left")
+
         s4 = ttk.Frame(self)
         s4.pack(fill="x", pady=(8, 0))
         ttk.Label(s4, text="Rapor nereye:").pack(side="left")
@@ -143,7 +151,7 @@ class Panel(ttk.Frame):
         self.basla.pack(side="left")
         self.durdur = ttk.Button(s5, text="Durdur", command=self._durdur, state="disabled")
         self.durdur.pack(side="left", padx=(8, 0))
-        self.cubuk = ttk.Progressbar(self, mode="indeterminate")
+        self.cubuk = ttk.Progressbar(self, mode="determinate")
         self.cubuk.pack(fill="x", pady=(14, 4))
         self.ilerleme = ttk.Label(self, text="", style="Soluk.TLabel")
         self.ilerleme.pack(anchor="w")
@@ -152,9 +160,9 @@ class Panel(ttk.Frame):
         self.sonuc = ttk.Frame(self, style="Kart.TFrame", padding=(16, 12))
         self.sonuc.pack(fill="both", expand=True, pady=(12, 0))
         self.sonuc_yazi = ttk.Label(self.sonuc, text="Tarama sonucu burada görünecek.",
-                                    style="OzetSoluk.TLabel", justify="left")
+                                    style="OzetSoluk.TLabel", justify="left", wraplength=720)
         self.sonuc_yazi.pack(anchor="w")
-        self.turler_yazi = ttk.Label(self.sonuc, text="", style="Ozet.TLabel", justify="left")
+        self.turler_yazi = ttk.Label(self.sonuc, text="", style="Ozet.TLabel", justify="left", wraplength=720)
         self.turler_yazi.pack(anchor="w", pady=(6, 0))
         d = ttk.Frame(self.sonuc, style="Kart.TFrame")
         d.pack(anchor="w", pady=(12, 0))
@@ -224,15 +232,17 @@ class Panel(ttk.Frame):
         self.sonuc_yazi.configure(text="Taranıyor…")
         self.turler_yazi.configure(text="")
         self.ilerleme.configure(text="Dosyalar aranıyor…")
+        self.cubuk.configure(mode="indeterminate")
         self.cubuk.start(12)
-        ayar = dict(eski_gun=ESKI_SECENEKLERI.get(self.eski.get(), 730), ornek=self.ornek.get())
+        ayar = dict(eski_gun=ESKI_SECENEKLERI.get(self.eski.get(), 730), ornek=self.ornek.get(),
+                    bulut_atla=self.bulut_atla.get())
         threading.Thread(target=self._calis, args=(kokler, hedef, ayar), daemon=True).start()
         self.after(150, self._dinle)
 
     def _calis(self, kokler, hedef, ayar) -> None:
         try:
             sonuc = tara(kokler, eski_gun=ayar["eski_gun"], ornek=ayar["ornek"], isci=varsayilan_isci(),
-                         ilerleme=lambda n, b, y: self.kuyruk.put(("ilerleme", n, y)),
+                         bulut_atla=ayar["bulut_atla"], ilerleme=lambda n, b, y: self.kuyruk.put(("ilerleme", n, y)),
                          durdur=self.dur.is_set)
             rapor = html_yaz(sonuc, rapor_adi(hedef), ornek=ayar["ornek"])
             liste = csv_yaz(sonuc, os.path.splitext(rapor)[0] + ".csv")
@@ -270,7 +280,7 @@ class Panel(ttk.Frame):
     def _sifirla(self) -> None:
         self.calisiyor = False
         self.cubuk.stop()
-        self.cubuk.configure(value=0)
+        self.cubuk.configure(mode="determinate", value=0)
         self.basla.configure(state="normal")
         self.durdur.configure(state="disabled")
 
@@ -288,6 +298,8 @@ class Panel(ttk.Frame):
         ]
         if o["eski_bulgulu"]:
             satirlar.append(f"{_sayi(o['eski_bulgulu'])} tanesi {self.eski.get()} ve daha uzun süredir değişmemiş.")
+        if o["bulut_bulgulu"]:
+            satirlar.append(f"{_sayi(o['bulut_bulgulu'])} tanesi OneDrive gibi bulutla eşitlenen klasörlerde.")
         if o["anahtar"]:
             satirlar.append(f"{o['anahtar']} maskeli anahtar dosyası bulundu (gerçek değer içerir).")
         if o["okunamayan"]:
@@ -304,8 +316,8 @@ class Panel(ttk.Frame):
 def main() -> None:
     kok = tk.Tk()
     kok.title("izci — KVKK ön testi")
-    kok.geometry("820x600")
-    kok.minsize(720, 540)
+    kok.geometry("820x650")
+    kok.minsize(720, 620)
     kok.configure(bg=ZEMIN)
     simge = os.path.join(os.path.dirname(__file__), "simge.png")
     if os.path.exists(simge):

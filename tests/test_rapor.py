@@ -20,6 +20,7 @@ def test_raporda_ham_veri_yok(klasor, tmp_path):
     assert "musteriler.xlsx" in h and "musteriler.xlsx" in c
     assert "10*******" in h            # maskeli örnek var
     assert "Yüksek" in h
+    assert "Bulutla eşitlenen klasörler" in h
 
 
 def test_ornek_yok(klasor, tmp_path):

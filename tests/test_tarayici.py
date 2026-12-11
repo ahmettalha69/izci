@@ -72,7 +72,7 @@ def test_durdurma(klasor, isci):
 def test_birden_cok_kok(klasor):
     s = tara([str(klasor / "Muhasebe"), str(klasor / "Insan Kaynaklari")])
     assert all(os.path.isabs(d.yol) for d in s.dosyalar)
-    assert s.tur_toplamlari()["TCKN"] == 14
+    assert s.tur_toplamlari()["TCKN"] == 14  # OneDrive klasörü kökler dışında
 
 
 def test_ornekler_maskeli(klasor):
@@ -92,3 +92,16 @@ def test_risk():
     assert risk_duzeyi({}) == "yok"
     assert risk_duzeyi({"KISI": 150}) == "yuksek"
     assert risk_duzeyi({"OZEL": 1}) == "orta"
+
+
+def test_bulut_klasoru_isaretlenir(klasor):
+    s = tara(str(klasor))
+    t = _bul(s, "teklif.txt")
+    assert t.bulut and t.sayilar["TCKN"] == 1
+    assert not _bul(s, "musteriler.xlsx").bulut
+
+
+def test_bulut_atla(klasor):
+    s = tara(str(klasor), bulut_atla=True)
+    assert "teklif.txt" not in {os.path.basename(d.yol) for d in s.dosyalar}
+    assert s.atlanan_bulut == ["OneDrive - Firma"]

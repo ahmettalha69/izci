@@ -57,6 +57,6 @@ def internet_kapali(monkeypatch):
 
 def test_internet_kapaliyken_tarar(internet_kapali, klasor, tmp_path):
     s = izci.tara(str(klasor))
-    assert s.tur_toplamlari()["TCKN"] == 14
+    assert s.tur_toplamlari()["TCKN"] == 15
     izci.html_yaz(s, str(tmp_path / "r.html"))
     izci.csv_yaz(s, str(tmp_path / "r.csv"))

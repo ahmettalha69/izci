@@ -49,6 +49,7 @@ class DosyaSonucu:
     sayilar: dict[str, int] = field(default_factory=dict)
     ornekler: dict[str, list[str]] = field(default_factory=dict)
     sure: float = 0.0
+    bulut: bool = False          # OneDrive/Dropbox gibi bulutla eşitlenen bir klasörde mi
 
     @property
     def toplam(self) -> int:
@@ -77,6 +78,7 @@ class TaramaSonucu:
     anahtar_dosyalari: list[str] = field(default_factory=list)  # maskeli *.anahtar.json
     gorulen_dosya: int = 0
     atlanan_klasor: int = 0
+    atlanan_bulut: list[str] = field(default_factory=list)  # bulut_atla ile girilmeyen klasörler
     iptal: bool = False
 
     @property
@@ -198,6 +200,21 @@ def tum_bilgisayar() -> list[str]:
 # Windows'ta bulutta duran (bilgisayara inmemiş) dosya nitelikleri. Okunursa
 # OneDrive onları indirir; izci bu dosyalara dokunmaz.
 _BULUT = 0x1000 | 0x40000 | 0x400000  # OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS
+# Bulutla eşitlenen klasör adları (katlanmış). Bu klasörlerdeki dosyalar
+# bilgisayarda da durur; izci onları diskten okur, buluta bağlanmaz.
+_BULUT_ADLARI = {"google drive", "my drive", "dropbox", "icloud drive", "iclouddrive", "yandex.disk", "box", "mega"}
+
+
+def bulut_klasoru_mu(ad: str) -> bool:
+    """OneDrive, Dropbox, Google Drive gibi bulutla eşitlenen bir klasör adı mı?
+
+    >>> bulut_klasoru_mu("OneDrive - Firma A.Ş."), bulut_klasoru_mu("Dropbox"), bulut_klasoru_mu("Belgeler")
+    (True, True, False)
+    """
+    k = katla(ad).strip()
+    return k.startswith("onedrive") or k in _BULUT_ADLARI
+
+
 # Linux/macOS'ta "/" taranırken kökte girilmeyen sistem klasörleri
 _KOK_SISTEM = {
     "proc", "sys", "dev", "run", "usr", "bin", "sbin", "lib", "lib32", "lib64", "boot", "etc",
@@ -222,6 +239,7 @@ def tara(
     boyut_siniri_mb: int = 100,
     ornek: bool = True,
     isci: int = 1,
+    bulut_atla: bool = False,
     ilerleme=None,
     durdur=None,
 ) -> TaramaSonucu:
@@ -229,6 +247,7 @@ def tara(
 
     kok: tek klasör ya da klasör listesi (ör. :func:`tum_bilgisayar`).
     isci: aynı anda okunacak dosya sayısı (işlemci çekirdeği). 1 ise tek işlem.
+    bulut_atla: OneDrive, Dropbox, Google Drive gibi bulutla eşitlenen klasörlere hiç girilmez.
     ilerleme(okunan, bulunan, yol) her belge bittiğinde çağrılır.
     durdur() True dönerse tarama o anda biter; o ana kadarki sonuç döner (``iptal=True``).
     """
@@ -241,7 +260,7 @@ def tara(
     bildir = ilerleme or (lambda okunan, bulunan, yol: None)
     durmali = durdur or (lambda: False)
 
-    is_listesi = _belgeleri_bul(kokler, sonuc, boyut_siniri_mb)
+    is_listesi = _belgeleri_bul(kokler, sonuc, boyut_siniri_mb, bulut_atla)
     okunan = 0
 
     def bitti(d: DosyaSonucu, tam: str, cikti) -> None:
@@ -293,7 +312,7 @@ def tara(
     return sonuc
 
 
-def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int):
+def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int, bulut_atla: bool = False):
     """Okunacak belgeleri (DosyaSonucu, tam yol) olarak verir; geri kalanını sonuca yazar."""
     sinir = boyut_siniri_mb * 1024 * 1024
     tek = len(kokler) == 1
@@ -302,10 +321,20 @@ def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int)
         sonuc.atlanan_klasor += 1
 
     for kok in kokler:
+        kok_bulut = any(bulut_klasoru_mu(p) for p in os.path.normpath(kok).split(os.sep) if p)
+        bulutta: dict[str, bool] = {kok: kok_bulut}
         for klasor, alt, dosyalar in os.walk(kok, onerror=hata):
+            bu_bulut = bulutta.get(klasor, False)
             kalan = []
             for a in sorted(alt):
                 tam = os.path.join(klasor, a)
+                if bulut_klasoru_mu(a):
+                    if bulut_atla:
+                        sonuc.atlanan_bulut.append(os.path.relpath(tam, kok) if tek else tam)
+                        continue
+                    bulutta[tam] = True
+                else:
+                    bulutta[tam] = bu_bulut
                 if (a.lower() in ATLANAN_KLASORLER or os.path.islink(tam) or _gizli_mi(a, tam)
                         or (klasor == "/" and a in _KOK_SISTEM)):
                     sonuc.atlanan_klasor += 1
@@ -335,7 +364,7 @@ def _belgeleri_bul(kokler: list[str], sonuc: TaramaSonucu, boyut_siniri_mb: int)
                 if uzanti in TARANAMAYAN:
                     sonuc.taranamayan.append((goreli, TARANAMAYAN[uzanti]))
                     continue
-                d = DosyaSonucu(goreli, st.st_size, st.st_mtime, durum="bekliyor")
+                d = DosyaSonucu(goreli, st.st_size, st.st_mtime, durum="bekliyor", bulut=bu_bulut)
                 sonuc.dosyalar.append(d)
                 if getattr(st, "st_file_attributes", 0) & _BULUT:
                     d.durum, d.aciklama = "atlandi", "bulutta, bilgisayara inmemiş"
