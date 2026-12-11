@@ -2,16 +2,21 @@ name: PyPI'ye yayınla
 
 # GitHub'da bir "Release" yayınlandığında paket PyPI'ye yüklenir.
 # Şifre/token gerekmez: PyPI "Trusted Publisher" (OIDC) kullanılır.
+# Repo özelken (private) hiçbir şey yayınlanmaz: kod herkese açılmadan PyPI'ye çıkmasın.
+# Açıldıktan sonra PyPI'de bu repo için Trusted Publisher tanımlanmalıdır
+# (iş akışı: yayinla.yml, ortam: pypi).
 on:
   release:
     types: [published]
 
 jobs:
   test:
+    if: ${{ !github.event.repository.private }}
     uses: ./.github/workflows/test.yml
 
   yayinla:
     needs: test
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

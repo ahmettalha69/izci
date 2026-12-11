@@ -70,7 +70,7 @@ izci hiçbir bulut hizmetine bağlanmaz. OneDrive, Dropbox ya da Google Drive kl
 ## Geliştiriciler için
 
 ```bash
-pip install izci
+pip install git+https://github.com/ahmettalha69/izci   # PyPI'ye (pip install izci) yakında
 izci Belgeler                                # bir klasör
 izci "D:\Ortak" "C:\Users\ali\Desktop"       # birden çok klasör
 izci "\\sunucu\muhasebe" Z:\                # ağ paylaşımları
