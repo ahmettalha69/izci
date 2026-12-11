@@ -1,0 +1,60 @@
+name: Izci.exe
+
+# Bir Release yayınlandığında Windows'ta testler çalıştırılır, Izci.exe üretilir
+# ve SHA-256 özetiyle birlikte o sürüme eklenir. README'deki "İndir" bağlantısı
+# her zaman en son sürümdeki exe'yi gösterir.
+#
+# Var olan bir sürüme exe eklemek için: Actions → Izci.exe → Run workflow → etiketi yazın.
+# Etiket boş bırakılırsa exe yalnızca bu çalıştırmanın indirilebilir dosyası olur (deneme için).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      etiket:
+        description: "Exe'nin ekleneceği sürüm etiketi (ör. v0.1.0). Boş bırakılırsa exe yalnızca indirilebilir dosya (artifact) olarak kalır."
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    env:
+      ETIKET: ${{ github.event.release.tag_name || inputs.etiket }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Paketleri kur
+        run: pip install -e ".[dev]" pyinstaller
+      - name: Testler
+        run: pytest -q
+      - name: Exe'yi üret
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name Izci --icon paketleme\izci.ico --paths src
+          --collect-submodules izci --collect-data izci --collect-submodules maskeli --collect-data maskeli
+          --collect-data docx --collect-data pptx
+          --collect-all pypdfium2 --collect-all pypdfium2_raw
+          --distpath dist --workpath build paketleme\panel_giris.py
+      - name: SHA-256 özeti
+        shell: pwsh
+        run: |
+          $ozet = (Get-FileHash dist\Izci.exe -Algorithm SHA256).Hash.ToLower()
+          "$ozet  Izci.exe" | Out-File -Encoding ascii dist\Izci.exe.sha256
+          Get-Content dist\Izci.exe.sha256
+          "{0:N1} MB" -f ((Get-Item dist\Izci.exe).Length / 1MB)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Izci-exe
+          path: |
+            dist/Izci.exe
+            dist/Izci.exe.sha256
+      - name: Sürüme ekle
+        if: env.ETIKET != ''
+        shell: bash
+        run: gh release upload "$ETIKET" dist/Izci.exe dist/Izci.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"

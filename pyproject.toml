@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "izci"
+version = "0.1.0"
+description = "Bilgisayardaki belgelerde Türkçe kişisel veri (KVKK) ön testi: nerede, ne kadar, ne zamandır. Tamamen yerel."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Ahmet Talha Deliloğlu" }]
+keywords = ["kvkk", "pii", "kişisel veri", "envanter", "tarama", "türkçe", "turkish", "gdpr", "privacy", "data discovery"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Turkish",
+    "Operating System :: OS Independent",
+    "Topic :: Security",
+    "Topic :: Text Processing",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Legal Industry",
+]
+# Tespit motoru maskeli; izci onun belge okuyucularını da kullanır, bu yüzden
+# küçük sürüm sabitlenir.
+dependencies = ["maskeli[belge]>=0.2,<0.3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "reportlab>=4"]
+
+[project.urls]
+Kaynak = "https://github.com/ahmettalha69/izci"
+maskeli = "https://github.com/ahmettalha69/maskeli"
+
+[project.scripts]
+izci = "izci.cli:main"
+
+[project.gui-scripts]
+izci-panel = "izci.panel:main"
+
+[tool.setuptools.package-data]
+izci = ["simge.png"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "--doctest-modules --ignore=src/izci/panel.py --ignore=src/izci/__main__.py"
+testpaths = ["tests", "src/izci"]

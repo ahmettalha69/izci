@@ -1,0 +1,26 @@
+name: PyPI'ye yayınla
+
+# GitHub'da bir "Release" yayınlandığında paket PyPI'ye yüklenir.
+# Şifre/token gerekmez: PyPI "Trusted Publisher" (OIDC) kullanılır.
+on:
+  release:
+    types: [published]
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  yayinla:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
