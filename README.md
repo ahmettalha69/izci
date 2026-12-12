@@ -1,14 +1,14 @@
-<p align="center"><img src="docs/logo.png" width="96" alt="izci"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/ahmettalha69/izci/main/docs/logo.png" width="96" alt="izci"></p>
 
 # izci
 
-**Bilgisayardaki belgelerde Türkçe kişisel veri (KVKK) ön testi.** Bir klasörü ya da tüm bilgisayarı tarar; Word, Excel, PowerPoint, PDF, CSV ve metin dosyalarında T.C. kimlik, IBAN, telefon, e-posta, adres, isim gibi verilerin **nerede, ne kadar ve ne zamandır** durduğunu gösteren bir rapor çıkarır.
+**İnternetsiz veri hijyeni: bilgisayardaki belgelerde Türkçe kişisel veri (KVKK) ön testi.** Bir klasörü ya da tüm bilgisayarı tarar; Word, Excel, PowerPoint, PDF, CSV ve metin dosyalarında T.C. kimlik, IBAN, telefon, e-posta, adres, isim gibi verilerin **nerede, ne kadar ve ne zamandır** durduğunu gösteren bir rapor çıkarır.
 
 Tamamen bilgisayarınızda çalışır. Hiçbir dosya değiştirilmez, hiçbir şey internete gönderilmez, raporda gerçek değer yazılmaz.
 
 > **Önce verini bul, sonra maskele.** izci kişisel verinin nerede olduğunu bulur; bir belgeyi yapay zekâya ya da dışarıya göndermeniz gerekirse [maskeli](https://github.com/ahmettalha69/maskeli) onu maskeler. Tespit motoru ikisinde ortaktır.
 
-<p align="center"><img src="docs/panel.png" width="640" alt="izci paneli"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/ahmettalha69/izci/main/docs/panel.png" width="640" alt="izci paneli"></p>
 
 ## Bu bir ön testtir
 
@@ -26,7 +26,7 @@ izci, kişisel verinin nerede yoğunlaştığını hızlıca görmenizi sağlar.
 
 ## Rapor neyi gösterir
 
-<p align="center"><img src="docs/rapor.png" width="640" alt="Örnek rapor (uydurma verilerle)"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/ahmettalha69/izci/main/docs/rapor.png" width="640" alt="Örnek rapor (uydurma verilerle)"></p>
 
 - **Özet:** kaç belge tarandı, kaçında kişisel veri var, kaçı yüksek öncelikli, kaçı uzun süredir değişmemiş.
 - **Veri türleri:** T.C. kimlik, kart, IBAN, pasaport, vergi kimlik, telefon, e-posta, adres, kişi adı, plaka, IP ve özel nitelikli veri ifadeleri.
@@ -70,7 +70,7 @@ izci hiçbir bulut hizmetine bağlanmaz. OneDrive, Dropbox ya da Google Drive kl
 ## Geliştiriciler için
 
 ```bash
-pip install git+https://github.com/ahmettalha69/izci   # PyPI'ye (pip install izci) yakında
+pip install izci
 izci Belgeler                                # bir klasör
 izci "D:\Ortak" "C:\Users\ali\Desktop"       # birden çok klasör
 izci "\\sunucu\muhasebe" Z:\                # ağ paylaşımları

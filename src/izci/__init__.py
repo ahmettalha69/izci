@@ -10,7 +10,7 @@ Tamamen yerelde çalışır; hiçbir şey internete gönderilmez.
 >>> izci.html_yaz(sonuc, "rapor.html")           # doctest: +SKIP
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 from .rapor import csv_yaz, html_yaz, ozet  # noqa: E402
 from .tarayici import TaramaSonucu, dosya_tara, tara, tum_bilgisayar  # noqa: E402
