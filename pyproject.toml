@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "izci"
-version = "0.1.0"
+version = "0.1.1"
 description = "Bilgisayardaki belgelerde Türkçe kişisel veri (KVKK) ön testi: nerede, ne kadar, ne zamandır. Tamamen yerel."
 readme = "README.md"
 requires-python = ">=3.10"

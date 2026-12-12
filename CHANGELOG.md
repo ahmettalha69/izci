@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 0.1.1 — ilk herkese açık sürüm
+
+- Repo herkese açıldı, paket PyPI'de: `pip install izci`.
+- README: "internetsiz veri hijyeni" tanımı, PyPI kurulumu.
+
 ## 0.1.0 — ilk sürüm
 
 - Klasör, birden çok klasör ya da tüm bilgisayar taraması (sistem/program/gizli klasörler atlanır).
